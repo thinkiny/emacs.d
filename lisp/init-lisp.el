@@ -1,6 +1,8 @@
 ;;; init-lisp.el --- Emacs lisp settings, and common config for other lisps -*- lexical-binding: t -*-
 ;;; Commentary:
 ;;; Code:
+(require 'derived)
+
 (defun sanityinc/headerise-elisp ()
   "Add minimal header and footer to an elisp buffer in order to placate flycheck."
   (interactive)

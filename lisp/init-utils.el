@@ -1,7 +1,7 @@
 ;;; init-utils.el --- some useful functions -*- lexical-binding: t -*-
 (require 'subr-x)
 (require 'cl-lib)
-(use-package async)
+(use-package async :ensure t)
 
 ;;----------------------------------------------------------------------------
 ;; Handier way to add modes to auto-mode-alist
@@ -222,6 +222,6 @@ Returns nil if no key matches TARGET or if ALIST is empty."
 
 
 ;; string-inflection
-(use-package string-inflection)
+(use-package string-inflection :ensure t)
 
 (provide 'init-utils)

@@ -4,6 +4,7 @@
 
 (use-package pgsql)
 (use-package mysql)
+(use-package redis)
 
 (use-package ob-clutch
   :vc (:url "https://github.com/LuciusChen/ob-clutch.git"
@@ -11,8 +12,6 @@
   :after clutch)
 
 (use-package clutch
-  :vc (:url "https://github.com/LuciusChen/clutch.git"
-       :rev :newest)
   :mode (("\\.sql\\'" . clutch-mode))
   :bind
   (:map clutch-result-mode-map
