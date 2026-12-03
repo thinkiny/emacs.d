@@ -21,6 +21,7 @@
   (setq transient-default-level 5
         magit-diff-refine-hunk t
         magit-save-repository-buffers nil
+        magit-ediff-dwim-show-on-hunks t
         magit-commit-show-diff nil
         magit-branch-direct-configure nil
         magit-revision-insert-related-refs nil
