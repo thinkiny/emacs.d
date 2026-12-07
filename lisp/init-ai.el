@@ -24,6 +24,8 @@
   (require 'claude-extra-mcp-tools)
   (claude-extra-mcp-tools-setup))
 
+(setq display-buffer-alist
+      (assoc-delete-all "\\*claude-code" display-buffer-alist))
 (add-to-list 'display-buffer-alist
              '("\\*claude-code"
                (claude-code--display-buffer)
@@ -31,14 +33,14 @@
                (window-width . 0.5)))
 
 (defun claude-code--display-buffer (buffer alist)
-  (when (cdr (window-list))
-    (delete-other-windows))
-  (display-buffer-in-direction buffer alist))
-
+  "Display BUFFER on the right, or in the selected window if already split."
+  (if (one-window-p t)
+      (display-buffer-in-direction buffer alist)
+    (display-buffer-same-window buffer alist)))
 
 (use-package agent-shell
   :bind (:map global-map
-              ("C-x a s" . agent-shell))
+              ("C-c a s" . agent-shell))
   :config
   (setq agent-shell-header-style 'text)
   (setq agent-shell-show-config-icons nil)

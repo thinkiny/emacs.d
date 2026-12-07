@@ -123,4 +123,47 @@
 
 (add-hook 'ediff-after-session-group-setup-hook #'ediff-hide-identical-sessions)
 
+(defvar-local ediff-focus-buffer--window-configuration nil
+  "Window configuration to restore when this Ediff view is killed.")
+
+(defun ediff-focus-buffer--restore-layout ()
+  "Restore the layout saved before opening the current Ediff view."
+  (when ediff-focus-buffer--window-configuration
+    (set-window-configuration ediff-focus-buffer--window-configuration)))
+
+(defun ediff-focus-buffer (&optional variant)
+  "View Ediff VARIANT in one window until the view is killed.
+VARIANT defaults to B; A and C can also be specified.  Edits in the
+view change the original buffer, which remains alive for Ediff."
+  (interactive)
+  (let* ((variant (or variant 'B))
+         (target-buffer (pcase variant
+                          ('A (bound-and-true-p ediff-buffer-A))
+                          ('B (bound-and-true-p ediff-buffer-B))
+                          ('C (bound-and-true-p ediff-buffer-C)))))
+    (unless (buffer-live-p target-buffer)
+      (user-error "Target Ediff buffer %s is not active" variant))
+    (let* ((configuration (current-window-configuration))
+           (view (with-current-buffer target-buffer
+                   (clone-indirect-buffer nil nil t)))
+           (ready nil))
+      (unwind-protect
+          (progn
+            (switch-to-buffer view)
+            (delete-other-windows)
+            (with-current-buffer view
+              (setq-local ediff-focus-buffer--window-configuration configuration)
+              (add-hook 'kill-buffer-hook #'ediff-focus-buffer--restore-layout nil t))
+            (setq ready t))
+        (unless ready
+          (set-window-configuration configuration)
+          (when (buffer-live-p view)
+            (kill-buffer view)))))))
+
+(defun ediff-focus-buffer--setup-keymap ()
+  "Bind `ediff-focus-buffer' in the Ediff control panel."
+  (define-key ediff-mode-map "f" #'ediff-focus-buffer))
+
+(add-hook 'ediff-keymap-setup-hook #'ediff-focus-buffer--setup-keymap)
+
 (provide 'init-ediff)
