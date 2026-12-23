@@ -599,21 +599,47 @@ which crashes `ivy--occur-default'.  This handler reads from
     (add-to-list 'ivy-more-chars-alist `(,cmd . 2))))
 
 
-(defun get-default-args-for-ripgrep()
-  (let ((file-name (buffer-file-name)))
-    (concat (if file-name
-                (pcase (file-name-extension file-name)
-                  ("go" "-tgo")
-                  ("py" "-tpython")
-                  ("js" "-tjs")
-                  ("cc" "-tcpp")
-                  (_ ""))
-              "")
-            " -i")))
+(defconst project-search--rg-type-extensions
+  '(("cpp" "cc" "cpp" "cxx" "h" "hh" "hpp" "hxx")
+    ("c" "c")
+    ("go" "go")
+    ("python" "py" "pyi")
+    ("js" "js" "jsx" "mjs" "cjs" "vue")
+    ("ts" "ts" "tsx" "mts" "cts")
+    ("rust" "rs")
+    ("java" "java")
+    ("kotlin" "kt" "kts")
+    ("elisp" "el")
+    ("sh" "sh" "bash" "zsh")
+    ("lua" "lua")
+    ("ruby" "rb" "rake")
+    ("html" "html" "htm")
+    ("css" "css" "scss")
+    ("json" "json")
+    ("jsonl" "jsonl")
+    ("yaml" "yaml" "yml")
+    ("toml" "toml")
+    ("sql" "sql")
+    ("org" "org")
+    ("markdown" "md" "markdown"))
+  "Ripgrep types and their corresponding file extensions.")
 
-(defun ivy-project-rg-type()
+(defun project-search--rg-type-args ()
+  "Return rg type flags for the current file, or nil for all file types."
+  (when-let* ((file (buffer-file-name))
+              (extension (file-name-extension file))
+              (type (if (equal extension "C")
+                        "cpp"
+                      (car (seq-find
+                            (lambda (entry)
+                              (member (downcase extension) (cdr entry)))
+                            project-search--rg-type-extensions)))))
+    (concat "-t" type)))
+
+(defun ivy-project-rg-type ()
+  "Search project files matching the current buffer's ripgrep type."
   (interactive)
-  (ivy-project-rg (get-default-args-for-ripgrep)))
+  (ivy-project-rg (project-search--rg-type-args)))
 
 (use-package counsel-projectile
   :after (ivy-xref projectile)
