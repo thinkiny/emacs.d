@@ -325,8 +325,8 @@ When region is active, extend selection to end of next word."
 
 ;; Remove command line options that aren't relevant to our current OS; means
 ;; slightly less to process at startup.
-(unless *is-a-mac*   (setq command-line-ns-option-alist nil))
-(unless *is-a-linux* (setq command-line-x-option-alist nil))
+(unless platform-macos-p (setq command-line-ns-option-alist nil))
+(unless platform-linux-p (setq command-line-x-option-alist nil))
 
 ;; jit-lock
 (setq jit-lock-stealth-time 1)
@@ -358,29 +358,20 @@ When region is active, extend selection to end of next word."
   (set-buffer-modified-p nil)
   t)
 
-(defvar-local buffer-local-file-mapping-explicit-p nil
-  "Whether the buffer's local file mapping was explicitly selected.")
-
 (defvar-local buffer-local-file-mapping-p nil
   "Whether `buffer-file-name' records a mapping rather than a visited file.")
 
-(defun map-buffer-to-local-file (local-file &optional automatic)
-  "Map the current buffer to LOCAL-FILE.
-When AUTOMATIC is non-nil, do not replace an explicit mapping and do not mark
-this mapping as explicit.  Return non-nil when the mapping is applied."
-  (when (or (not automatic)
-            (not buffer-local-file-mapping-explicit-p))
-    (when-let* ((file (and local-file (expand-file-name local-file)))
-                (directory (file-name-directory file))
-                ((file-directory-p directory)))
-      (setq default-directory directory
-            buffer-file-name file
-            buffer-local-file-mapping-p t)
-      (unless automatic
-        (setq-local buffer-local-file-mapping-explicit-p t))
-      (set-buffer-modified-p nil)
-      (add-hook 'kill-buffer-query-functions #'map-buffer-to-local-file-clear-modified nil t)
-      t)))
+(defun map-buffer-to-local-file (local-file)
+  "Map the current buffer to LOCAL-FILE, returning non-nil on success."
+  (when-let* ((file (and local-file (expand-file-name local-file)))
+              (directory (file-name-directory file))
+              ((file-directory-p directory)))
+    (setq default-directory directory
+          buffer-file-name file
+          buffer-local-file-mapping-p t)
+    (set-buffer-modified-p nil)
+    (add-hook 'kill-buffer-query-functions #'map-buffer-to-local-file-clear-modified nil t)
+    t))
 
 ;;----------------------------------------------------------------------------
 ;; Text Utilities

@@ -1,12 +1,12 @@
 ;; -*- lexical-binding: t; -*-
 
-(if *is-a-mac*
-    (require 'init-mac))
+(when platform-macos-p
+  (require 'init-mac))
 
-(if *is-a-linux*
-    (require 'init-linux))
+(when platform-linux-p
+  (require 'init-linux))
 
-(if *is-a-nt*
-    (require 'init-nt))
+(when platform-windows-p
+  (require 'init-nt))
 
 (provide 'init-platform)

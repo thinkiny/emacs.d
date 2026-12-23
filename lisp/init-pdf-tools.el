@@ -31,7 +31,7 @@
 ;;     (image-roll-scroll-backward)))
 
 (add-auto-mode 'pdf-view-mode "\\.pdf$")
-(add-hook 'pdf-view-mode-hook 'my-pdf-view-mode-hook)
+(add-hook 'pdf-view-mode-hook 'pdf-view-mode-setup)
 
 (after-load-theme
  (require 'pdf-tools)
@@ -121,7 +121,7 @@
         (kill-buffer contents-buffer))))
   (add-hook 'kill-buffer-hook #'+pdf-cleanup-windows-h nil t))
 
-(defun my-pdf-view-mode-hook()
+(defun pdf-view-mode-setup ()
   (pdf-view-restore-mode)
   (pdf-outline-minor-mode)
   (pdf-history-minor-mode)

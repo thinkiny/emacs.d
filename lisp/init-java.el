@@ -17,7 +17,7 @@
 (with-eval-after-load 'eglot
   (require 'init-eglot-java))
 
-(defun my-java-mode-hook()
+(defun java-ts-mode-setup ()
   (eglot-java-mode)
   (eglot-ensure)
   ;;(google-set-c-style-with-offset 4)
@@ -28,7 +28,7 @@
   (local-set-key (kbd "C-c b") #'eglot-java-project-build-task)
   (local-set-key (kbd "C-c u") #'eglot-java-project-build-refresh))
 
-(add-hook 'java-ts-mode-hook #'my-java-mode-hook)
+(add-hook 'java-ts-mode-hook #'java-ts-mode-setup)
 
 (use-package jal
   :custom

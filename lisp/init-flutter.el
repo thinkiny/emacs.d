@@ -4,7 +4,7 @@
   :after dart-mode)
 
 (use-package dart-mode
-  :hook (dart-mode . my-dart-mode-hook))
+  :hook (dart-mode . dart-mode-setup))
 
 (defun flutter-maybe-hotload()
   (if (flutter--running-p)
@@ -16,7 +16,7 @@
       (flutter-hot-restart)
     (flutter-run)))
 
-(defun my-dart-mode-hook()
+(defun dart-mode-setup ()
   (eglot-ensure)
   (flutter-test-mode)
   (define-key dart-mode-map (kbd "C-c <RET>") #'flutter-maybe-restart)

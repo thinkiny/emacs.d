@@ -68,16 +68,16 @@ transpositions to execute in sequence."
 (global-set-key (kbd "C-M-<up>") 'change-window-size-up)
 
 ;; maximize window
-(defun my-toggle-frame-maximized()
+(defun frame-toggle-maximized-with-dock ()
   (interactive)
-  (if *is-a-mac*
+  (if platform-macos-p
       (toggle-frame-maximized-macos)
     (toggle-frame-maximized)))
 
 (defun get-current-frame-maximized()
   (eq (frame-parameter nil 'fullscreen) 'maximized))
 
-(global-set-key (kbd "C-c m m") 'my-toggle-frame-maximized)
+(global-set-key (kbd "C-c m m") 'frame-toggle-maximized-with-dock)
 (global-set-key (kbd "C-c m f") 'toggle-frame-fullscreen)
 
 (require 'project)

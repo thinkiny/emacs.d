@@ -3,9 +3,10 @@
 (use-package lua-mode)
 (use-package ruby-end)
 
-(add-hook 'lua-mode-hook (lambda()
-                           ;;(semantic-mode 0)
-                           (lsp-later)
-                           (ruby-end-mode)))
+(defun lua-mode-setup ()
+  (eglot-ensure)
+  (ruby-end-mode))
+
+(add-hook 'lua-mode-hook #'lua-mode-setup)
 
 (provide 'init-lua)

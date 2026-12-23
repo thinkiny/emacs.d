@@ -31,6 +31,5 @@
 (use-package gnu-elpa-keyring-update)
 
 (setq package-native-compile t)
-(use-proxy-local 'package--with-response-buffer-1)
 
 (provide 'init-package)

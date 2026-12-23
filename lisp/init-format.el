@@ -54,11 +54,20 @@
 (defun disable-format-on-save-project ()
   (interactive)
   (when-let* ((project-root (projectile-project-root))
-              (file (format "%s.dir-locals.el" project-root)))
+              (file (expand-file-name ".dir-locals.el" project-root)))
     (let* ((existing (when (file-exists-p file)
                        (with-temp-buffer
                          (insert-file-contents file)
-                         (ignore-errors (read (current-buffer))))))
+                         (let ((read-eval nil))
+                           (let ((settings (read (current-buffer))))
+                             (while (progn
+                                      (skip-chars-forward " \t\r\n")
+                                      (when (eq (char-after) ?\;)
+                                        (forward-line 1)
+                                        t)))
+                             (unless (eobp)
+                               (user-error "Unexpected content in %s" file))
+                             settings)))))
            (nil-vars (assq-delete-all 'enable-format-at-save (cdr (assoc nil existing))))
            (rest (assq-delete-all nil existing)))
       (with-temp-file file

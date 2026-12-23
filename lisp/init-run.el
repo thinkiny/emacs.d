@@ -110,10 +110,13 @@
 (register-run-template go-mode
                        nil
                        (lambda (file)
-                         (let* ((dir (or (lsp-workspace-root file) (file-name-directory file)))
-                                (file-name (string-remove-prefix (concat dir "/") file))
-                                (command (concat "go run " file-name)))
+                         (let* ((dir (or (projectile-project-root) (file-name-directory file)))
+                                (file-name (file-relative-name file dir))
+                                (command (concat "go run " (shell-quote-argument file-name))))
                            (run-command-with-output (format "*GoRun-%s*" file-name) dir command))))
+
+(add-hook 'go-ts-mode-hook
+          (lambda () (local-set-key (kbd "C-c <RET>") #'go-run)))
 
 ;;java
 (defun java-get-run-args-template ()

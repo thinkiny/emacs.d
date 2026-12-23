@@ -162,7 +162,7 @@ GOTO, RFLOC, and NO-UPDATE are passed to `org-agenda-refile'."
   "Return empty string for org-download annotation."
   "")
 
-(defun my-org-download-clipboard (&optional basename)
+(defun org-download-clipboard-image (&optional basename)
   "Capture the image from the clipboard and insert the resulting file.
 BASENAME is the optional base name for the downloaded file."
   (interactive)
@@ -197,7 +197,7 @@ BASENAME is the optional base name for the downloaded file."
   (let ((clip-text (substring-no-properties (gui-get-selection 'CLIPBOARD 'STRING))))
     (if (s-starts-with? "http" clip-text)
         (org-cliplink)
-      (my-org-download-clipboard))))
+      (org-download-clipboard-image))))
 
 ;; Utility Functions
 (defun org-level-reset-height()
@@ -205,7 +205,7 @@ BASENAME is the optional base name for the downloaded file."
   (dolist (face '(outline-1 outline-2 outline-3 org-level-1 org-level-2 org-level-3))
     (set-face-attribute face nil :height 1.0)))
 
-(defun my-org-mode-hook()
+(defun org-mode-setup ()
   "Custom `org-mode' hook."
   (setq-local electric-pair-inhibit-predicate (lambda (c) (char-equal c ?<))))
 
@@ -497,7 +497,7 @@ d: delete row   k: delete column  s: shorten
 
 ;;; Hooks
 
-(add-hook 'org-mode-hook #'my-org-mode-hook)
+(add-hook 'org-mode-hook #'org-mode-setup)
 (add-hook 'org-agenda-mode-hook 'hl-line-mode)
 (add-hook 'org-after-todo-state-change-hook 'org-clock-todo-change)
 

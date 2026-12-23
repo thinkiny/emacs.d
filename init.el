@@ -4,8 +4,8 @@
 (add-to-list 'load-path (expand-file-name "third-parties" user-emacs-directory))
 (defconst custom-file (expand-file-name "custom.el" user-emacs-directory))
 
-(require 'init-utils)
 (require 'init-package)
+(require 'init-utils)
 (require 'init-tramp)
 (require 'init-ui)
 (require 'init-performance)

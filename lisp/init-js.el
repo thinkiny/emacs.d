@@ -1,5 +1,7 @@
 ;; -*- lexical-binding: t; -*-
 
+(require 'derived)
+
 (use-package typescript-mode
   :config
   (setq typescript-indent-level 2))
@@ -7,7 +9,8 @@
 (with-eval-after-load 'js
   (setq js-indent-level 2))
 
-(setq-default ts-lsp-modes '(js-ts-mode tsx-ts-mode typescript-ts-mode))
+(defvar js-tree-sitter-modes '(js-ts-mode tsx-ts-mode typescript-ts-mode)
+  "JavaScript and TypeScript modes sharing language-server and xref setup.")
 
 (with-eval-after-load 'eglot
   ;; (set-eglot-server-program '((js-ts-mode :language-id "javascript")
@@ -61,7 +64,7 @@
 
 (defun dva-xref-backend ()
   "Return 'dva for dva identifiers in JS/TS modes."
-  (when (and (memq major-mode ts-lsp-modes)
+  (when (and (memq major-mode js-tree-sitter-modes)
              (or (dva-identifier-at-point) (thing-at-point 'symbol t)))
     'dva))
 
@@ -89,7 +92,9 @@
   (let* ((ns (get-text-property 0 :dva-namespace identifier))
          (act (get-text-property 0 :dva-action identifier))
          (pattern (format "%s/%s" (or ns "[a-zA-Z0-9_]+") act))
-         (default-directory (or (project-root (project-current)) default-directory))
+         (default-directory (or (when-let* ((project (project-current)))
+                                  (project-root project))
+                                default-directory))
          (output (shell-command-to-string
                   (format "rg -n --no-heading -t js -t ts '%s' ." pattern))))
     (cl-loop for line in (split-string output "\n" t)
@@ -100,13 +105,13 @@
                             (col (or (string-match (regexp-quote pattern) content) 0)))
                        (xref-make content (xref-make-file-location file lnum col))))))
 
-(defun my-js-ts-mode-hook()
+(defun js-ts-mode-setup ()
   (setq-local tab-width 2)
   (eglot-ensure)
-  (setq my/xref-fallback-backends '(dva-xref-backend)))
+  (setq xref-fallback-backend-functions '(dva-xref-backend)))
 
-(dolist (hook (mapcar #'derived-mode-hook-name ts-lsp-modes))
-  (add-hook hook 'my-js-ts-mode-hook))
+(dolist (hook (mapcar #'derived-mode-hook-name js-tree-sitter-modes))
+  (add-hook hook 'js-ts-mode-setup))
 
 (add-auto-mode 'js-ts-mode "\\.js\\'" "\\.mjs\\'" "\\.jsx\\'")
 (add-auto-mode 'tsx-ts-mode "\\.tsx\\'")

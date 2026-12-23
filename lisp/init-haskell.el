@@ -7,9 +7,9 @@
   (add-to-list 'eglot-server-programs
                '(haskell-ts-mode . ("haskell-language-server-wrapper" "--lsp"))))
 
-(defun my-haskell-mode-hook()
+(defun haskell-ts-mode-setup ()
   (eglot-ensure))
 
-(add-hook 'haskell-ts-mode-hook #'my-haskell-mode-hook)
+(add-hook 'haskell-ts-mode-hook #'haskell-ts-mode-setup)
 
 (provide 'init-haskell)

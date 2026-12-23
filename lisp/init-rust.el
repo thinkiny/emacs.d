@@ -6,10 +6,10 @@
 
 (use-package cargo-mode)
 
-(defun my-rust-mode-hook()
+(defun rust-mode-setup ()
   (setq indent-tabs-mode nil)
   (eglot-ensure))
 
-(add-hook 'rust-mode-hook #'my-rust-mode-hook)
+(add-hook 'rust-mode-hook #'rust-mode-setup)
 
 (provide 'init-rust)

@@ -167,7 +167,7 @@ Callers may override individual keys with a later `define-key'."
   :type 'integer
   :set (lambda (symbol val)
          (set-default symbol val)
-         (if (bound-and-true-p *is-a-nt*) ; Windows
+         (if platform-windows-p ; Windows
              (modify-all-frames-parameters
               (list (cons 'alpha (cons val val))))
            (modify-all-frames-parameters

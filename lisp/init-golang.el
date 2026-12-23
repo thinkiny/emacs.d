@@ -12,14 +12,6 @@
 (cl-defmethod project-root ((project (head go-module)))
   (cdr project))
 
-;; (defun lsp-enable-go-bazel()
-;;   (interactive)
-;;   (setq-local lsp-go-env (make-hash-table))
-;;   ;; (puthash "GOPACKAGESDRIVER_BAZEL_TARGETS" "//app/..." lsp-go-env)
-;;   ;; (puthash "GOPACKAGESDRIVER_BAZEL_QUERY" "kind(go_library, //app/...)" lsp-go-env)
-;;   (puthash "GOPACKAGESDRIVER" (concat (projectile-project-root) "/gopackagesdriver.sh") lsp-go-env)
-;;   (my-lsp-workspace-restart))
-
 (defun go-get-tag-name(name)
   (string-inflection-snake-case-function name))
 
@@ -58,17 +50,17 @@
   ;; go install github.com/thinkiny/golangci-lint-langserver@default-option
   (set-eglot-server-program '(go-mode go-ts-mode) '("rass-golang")))
 
-(defun my-go-mode-hook()
+(defun go-mode-setup ()
   (eglot-ensure)
   (subword-mode)
-  (define-key go-ts-mode-map (kbd "C-c g j") #'go-generate-tag-json)
-  (define-key go-ts-mode-map (kbd "C-c g f") #'go-generate-tag-form))
+  (local-set-key (kbd "C-c g j") #'go-generate-tag-json)
+  (local-set-key (kbd "C-c g f") #'go-generate-tag-form))
 
 (with-eval-after-load 'go-ts-mode
   (setq go-ts-mode-indent-offset 4))
 
 (add-auto-mode 'go-ts-mode "\\.go")
-(add-hook 'go-mode-hook #'my-go-mode-hook)
-(add-hook 'go-ts-mode-hook #'my-go-mode-hook)
+(add-hook 'go-mode-hook #'go-mode-setup)
+(add-hook 'go-ts-mode-hook #'go-mode-setup)
 
 (provide 'init-golang)

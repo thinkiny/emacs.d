@@ -1,6 +1,6 @@
 ;; -*- lexical-binding: t; -*-
 
-(defun my-asm-mode-hook ()
+(defun asm-mode-setup ()
   ;; you can use `comment-dwim' (M-;) for this kind of behaviour anyway
   (local-unset-key (vector asm-comment-char))
   (electric-indent-local-mode -1)
@@ -19,5 +19,5 @@
      ;; Simple `;' comments go to the comment-column
                                         ;(and (looking-at "\\s<\\(\\S<\\|\\'\\)") comment-column)
      (indent-next-tab-stop 0))))
-(add-hook 'asm-mode-hook #'my-asm-mode-hook)
+(add-hook 'asm-mode-hook #'asm-mode-setup)
 (provide 'init-asm)

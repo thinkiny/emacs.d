@@ -21,12 +21,12 @@
   (setq sphinx-doc-include-types t)
   (define-key sphinx-doc-mode-map (kbd "C-c d i") #'sphinx-doc))
 
-(defun my-python-mode-hook()
+(defun python-ts-mode-setup ()
   (sphinx-doc-mode)
   ;; (setq-local enable-format-at-save nil)
   ;; (enable-format-all-mode)
   (eglot-ensure))
 
-(add-hook 'python-ts-mode-hook #'my-python-mode-hook)
+(add-hook 'python-ts-mode-hook #'python-ts-mode-setup)
 
 (provide 'init-python)

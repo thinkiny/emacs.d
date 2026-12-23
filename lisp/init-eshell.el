@@ -34,12 +34,13 @@
   (when-let* ((project-root (projectile-project-root)))
     (eshell/cd project-root)))
 
-(defun my-eshell-mode-hook()
+(defun eshell-mode-setup ()
+  (setq-local process-environment (copy-sequence process-environment))
   (setenv "TERM" "xterm-256color")
   (setenv "PAGER" "cat")
   (setenv "GIT_EDITOR" "emacsclient")
   (define-key eshell-mode-map (kbd "C-a") 'eshell-maybe-bol))
 
-(add-hook 'eshell-mode-hook #'my-eshell-mode-hook)
+(add-hook 'eshell-mode-hook #'eshell-mode-setup)
 
 (provide 'init-eshell)

@@ -36,7 +36,7 @@
     (when (overlay-get ov 'flymake-diagnostic)
       (delete-overlay ov))))
 
-(defun my-flymake-mode-hook()
+(defun flymake-mode-setup ()
   ;; (when (file-remote-p default-directory)
   ;;   (remove-hook 'after-save-hook 'flymake-after-save-hook  t))
   (enable-auto-revert)
@@ -48,7 +48,7 @@
   (define-key flymake-mode-map (kbd "C-c e n") #'flymake-goto-next-error)
   (define-key flymake-mode-map (kbd "C-c e b") #'flymake-goto-prev-error))
 
-(add-hook 'flymake-mode-hook #'my-flymake-mode-hook)
+(add-hook 'flymake-mode-hook #'flymake-mode-setup)
 (add-hook 'prog-mode-hook #'flymake-mode)
 
 (provide 'init-flymake)

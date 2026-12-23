@@ -63,21 +63,21 @@ Override existing value with NEW-VALUE if it's set."
   )
 
 ;; support fallback
-(defvar-local my/xref-fallback-backends nil
+(defvar-local xref-fallback-backend-functions nil
   "Buffer-local list of fallback xref backend functions when primary fails.")
 
-(defun my/xref-find-definitions ()
+(defun xref-find-definitions-with-fallback ()
   "Find definitions with fallback when backend fails."
   (interactive)
-  (if (null my/xref-fallback-backends)
+  (if (null xref-fallback-backend-functions)
       (xref-find-definitions (xref-backend-identifier-at-point (xref-find-backend)))
     (condition-case nil
         (xref-find-definitions (xref-backend-identifier-at-point (xref-find-backend)))
       (error
-       (let ((xref-backend-functions my/xref-fallback-backends))
+       (let ((xref-backend-functions xref-fallback-backend-functions))
          (xref-find-definitions (xref-backend-identifier-at-point (xref-find-backend))))))))
 
-(defun my/xref-find-references ()
+(defun xref-find-references-with-fallback ()
   "Find references, merging results from primary and fallback backends."
   (interactive)
   (let* ((primary-backend (xref-find-backend))
@@ -89,7 +89,7 @@ Override existing value with NEW-VALUE if it's set."
           (setq all-xrefs (append all-xrefs xrefs)))
       (error nil))
     ;; Collect from fallback backends
-    (dolist (backend-fn my/xref-fallback-backends)
+    (dolist (backend-fn xref-fallback-backend-functions)
       (when-let* ((backend (funcall backend-fn)))
         (condition-case nil
             (let ((fallback-id (xref-backend-identifier-at-point backend)))
@@ -101,8 +101,8 @@ Override existing value with NEW-VALUE if it's set."
         (xref-show-xrefs (lambda () all-xrefs) nil)
       (user-error "No references found"))))
 
-(global-set-key (kbd "M-.") #'my/xref-find-definitions)
-(global-set-key (kbd "M-,") #'my/xref-find-references)
+(global-set-key (kbd "M-.") #'xref-find-definitions-with-fallback)
+(global-set-key (kbd "M-,") #'xref-find-references-with-fallback)
 (global-set-key (kbd "M-[") #'xref-go-back)
 (global-set-key (kbd "M-]") #'xref-go-forward)
 

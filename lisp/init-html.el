@@ -17,18 +17,18 @@
 ;; (add-to-list 'auto-mode-alist '("\\.html?\\'" . web-mode))
 (add-to-list 'auto-mode-alist '("\\.css\\'" . css-ts-mode))
 
-(defun my-html-mode-hook()
+(defun web-mode-setup ()
   (eglot-ensure)
   (zencoding-mode))
 
-(defun my-css-mode-hook()
+(defun css-ts-mode-setup ()
   (eglot-ensure))
 
 (with-eval-after-load 'css-mode
   (setq css-indent-offset 2))
 
-(add-hook 'web-mode-hook #'my-html-mode-hook)
-(add-hook 'css-ts-mode-hook #'my-css-mode-hook)
+(add-hook 'web-mode-hook #'web-mode-setup)
+(add-hook 'css-ts-mode-hook #'css-ts-mode-setup)
 
 (with-eval-after-load 'eglot
   ;; npm i -g @t1ckbase/vscode-langservers-extracted

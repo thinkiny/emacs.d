@@ -18,12 +18,12 @@
   (delete #'god-view-mode-p god-exempt-predicates))
 
 (when window-system
-  (defun my-god-mode-update-cursor ()
+  (defun god-mode-sync-cursor ()
     (setq cursor-type (if god-local-mode
                           'hollow
                         'box)))
-  (add-hook 'god-mode-enabled-hook #'my-god-mode-update-cursor)
-  (add-hook 'god-mode-disabled-hook #'my-god-mode-update-cursor))
+  (add-hook 'god-mode-enabled-hook #'god-mode-sync-cursor)
+  (add-hook 'god-mode-disabled-hook #'god-mode-sync-cursor))
 
 (defun god-global-mode-report ()
   (if god-global-mode

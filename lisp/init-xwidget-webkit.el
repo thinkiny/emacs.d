@@ -17,7 +17,48 @@
 
 (local-proxy-endpoint--sync-xwidget)
 
-;;; URL & Session Helpers
+;;; JavaScript Bridge
+
+(defun xwidget-webkit-eval-scripts(scripts)
+  (xwidget-webkit-execute-script
+   (xwidget-webkit-current-session)
+   (format "(function() { %s })();" (string-join scripts "\n"))))
+
+(defun xwidget-webkit-eval-script(script)
+  (xwidget-webkit-eval-scripts (list script)))
+
+(defun xwidget-webkit-execute-script-sync (js &optional timeout)
+  "Execute JS in current xwidget synchronously, returning the result.
+Buffers user keystrokes during execution and replays them afterward.
+TIMEOUT defaults to 2 seconds."
+  (let ((done nil)
+        (result nil)
+        (timeout (or timeout 2))
+        (start (float-time))
+        (deferred-events nil))
+    (when-let* ((xw (xwidget-webkit-current-session)))
+      ;; Start the async WebKit script execution
+      (xwidget-webkit-execute-script
+       xw js
+       (lambda (response)
+         (setq result response
+               done t)))
+
+      ;; Stay in the loop until JS finishes or timeout is reached
+      (while (and (not done)
+                  (< (- (float-time) start) timeout))
+        (let ((ev (read-event nil nil 0.001)))
+          (when ev
+            ;; Buffer the event locally so it doesn't cause an infinite busy-loop
+            (push ev deferred-events))))
+
+      ;; Execution finished: Replay the buffered keys back into Emacs
+      (when deferred-events
+        (setq unread-command-events
+              (nconc (nreverse deferred-events) unread-command-events)))
+      result)))
+
+;;; Navigation and Local Files
 (defun xwidget-webkit-get-current-url ()
   "Return the URL of the current xwidget session, or nil if none exists."
   (and (derived-mode-p 'xwidget-webkit-mode)
@@ -50,6 +91,9 @@
                 encoded-file-name))
              'utf-8)))))))
 
+(defvar-local xwidget-webkit-source-file nil
+  "Explicit local file associated with this xwidget buffer.")
+
 (defun xwidget-webkit--title-local-file-name (title)
   "Return a synthetic local filename based on page TITLE."
   (let* ((normalized-title
@@ -61,22 +105,19 @@
                         "xwidget-webkit"
                       safe-title))))
 
-(defun xwidget-webkit--automatic-local-file-mapping (session)
-  "Return the automatic local file mapping for SESSION."
-  (or (xwidget-webkit--local-file-url-path
-       (xwidget-webkit-uri session))
-      (file-name-concat
-       (or (projectile-project-root) (expand-file-name "~/org"))
-       (xwidget-webkit--title-local-file-name
-        (xwidget-webkit-title session)))))
-
 (defun xwidget-webkit--update-local-file-mapping (session)
-  "Update the automatic local file mapping for SESSION.
-Derived viewers are skipped, and explicit mappings retain their source file."
+  "Update the automatic local file mapping and name for SESSION.
+Derived viewers are skipped, and explicit source files retain their mapping."
   (when (eq major-mode 'xwidget-webkit-mode)
-    (map-buffer-to-local-file
-     (xwidget-webkit--automatic-local-file-mapping session)
-     t)))
+    (let* ((uri (xwidget-webkit-uri session))
+           (path (xwidget-webkit--local-file-url-path uri))
+           (title (xwidget-webkit-title session)))
+      (unless xwidget-webkit-source-file
+        (map-buffer-to-local-file
+         (or path
+             (file-name-concat
+              (or (projectile-project-root) (expand-file-name "~/org"))
+              (xwidget-webkit--title-local-file-name title))))))))
 
 (defun xwidget-webkit-set-local-file-mapping (local-file)
   "Map the current xwidget buffer to LOCAL-FILE.
@@ -86,17 +127,25 @@ When LOCAL-FILE is nil, derive the mapping from the current URL and page title."
               (buffer (xwidget-buffer session)))
     (with-current-buffer buffer
       (if local-file
-          (map-buffer-to-local-file local-file)
+          (when (map-buffer-to-local-file local-file)
+            (setq-local xwidget-webkit-source-file buffer-file-name))
         (xwidget-webkit--update-local-file-mapping session)))))
 
 (defun xwidget-webkit--local-file-mapping-callback-advice (xwidget event-type)
-  "Update XWIDGET's local file mapping after a completed load EVENT-TYPE."
-  (when (and (eq event-type 'load-changed)
-             (string-equal (nth 3 last-input-event) "load-finished"))
+  "Keep XWIDGET's local mapping and name in sync after load EVENT-TYPE."
+  (when (eq event-type 'load-changed)
     (when-let* ((buffer (xwidget-buffer xwidget))
                 ((buffer-live-p buffer)))
       (with-current-buffer buffer
-        (xwidget-webkit--update-local-file-mapping xwidget)))))
+        (when (eq major-mode 'xwidget-webkit-mode)
+          (when (string-equal (nth 3 last-input-event) "load-finished")
+            (xwidget-webkit--update-local-file-mapping xwidget))
+          (when-let* ((uri (xwidget-webkit-uri xwidget))
+                      (path (xwidget-webkit--local-file-url-path uri))
+                      ((string-match "\\(?:[^/]+/\\)?[^/]+\\'" path)))
+            (rename-buffer
+             (format-spec xwidget-webkit-buffer-name-format
+                          `((?T . ,(match-string 0 path)) (?U . ,uri))) t)))))))
 
 (advice-add 'xwidget-webkit-callback :after
             #'xwidget-webkit--local-file-mapping-callback-advice)
@@ -123,7 +172,71 @@ session's explicit local file mapping."
 
 (setq browse-url-browser-function 'xwidget-webkit-browse-open-url)
 
-;;; Follow Link
+;;; HTML File Opening
+
+(defun html-xwidget-view (&optional file)
+  "Open FILE as HTML in an xwidget-webkit session.
+When FILE is nil, uses `buffer-file-name' (for `auto-mode-alist' use).
+Creates a new xwidget session and kills the original file-visiting buffer.
+Keep Markdown's internal live-preview export as a normal HTML buffer."
+  (interactive "fHTML file: ")
+  (if (bound-and-true-p markdown-live-preview-currently-exporting)
+      (html-mode)
+    (let ((html-file (expand-file-name (or file buffer-file-name)))
+          (init-buf (current-buffer)))
+      (xwidget-webkit-new-session (concat "file://" html-file))
+      (when-let* ((session (xwidget-webkit-last-session))
+                  (buffer (xwidget-buffer session)))
+        (with-current-buffer buffer
+          (setq-local buffer-file-name html-file)
+          (setq-local buffer-read-only t)
+          (set-buffer-modified-p nil)
+          (setq-local default-directory (file-name-directory html-file))))
+      (kill-buffer init-buf))))
+
+(add-auto-mode 'html-xwidget-view "\\.html?\\'")
+
+;;; View Source
+
+(defun xwidget-webkit--decode-js-string (result)
+  "Decode the JSON-quoted string RESULT returned by script execution."
+  (if (and (stringp result) (string-prefix-p "\"" result))
+      (condition-case nil (json-read-from-string result) (error result))
+    result))
+
+(defun xwidget-webkit--show-source-buffer (source name)
+  "Show SOURCE html in a `web-mode' buffer named *source: NAME*."
+  (let ((source-buffer (get-buffer-create (format "*source: %s*" name))))
+    (with-current-buffer source-buffer
+      (erase-buffer)
+      (insert source)
+      (web-mode)
+      (goto-char (point-min)))
+    (switch-to-buffer source-buffer)))
+
+(defconst xwidget-webkit--html-file-regexp "\\.x?html?\\'"
+  "HTML files opened with `web-mode'.")
+
+(defun xwidget-webkit-view-source ()
+  "View the source of the page in the current xwidget-webkit session.
+Open an existing mapped file in its source mode, using `web-mode' for HTML.
+Otherwise, show the page's rendered HTML."
+  (interactive)
+  (if-let* ((file buffer-file-name)
+            ((file-exists-p file)))
+      ;; Prevent get-file-buffer from returning this mapped xwidget buffer.
+      (let ((auto-mode-alist (cons (cons xwidget-webkit--html-file-regexp #'web-mode)
+                                   auto-mode-alist))
+            (buffer-file-name nil))
+        (switch-to-buffer (find-file-noselect file)))
+    (when-let* ((result (xwidget-webkit-execute-script-sync
+                         "(document.documentElement || document).outerHTML" 5))
+                (source (xwidget-webkit--decode-js-string result))
+                (session (xwidget-webkit-current-session)))
+      (xwidget-webkit--show-source-buffer
+       source (or (xwidget-webkit-title session) "xwidget")))))
+
+;;; Page Interactions
 
 (use-package xwwp-follow-link-ivy
   :custom
@@ -248,151 +361,8 @@ With non-nil BACKGROUND (or prefix arg), refocus Emacs afterward."
   (interactive)
   (xwidget-webkit-open-in-chrome t))
 
-
-;;; HTML file opening
-
-(defun html-xwidget-view (&optional file)
-  "Open FILE as HTML in an xwidget-webkit session.
-When FILE is nil, uses `buffer-file-name' (for `auto-mode-alist' use).
-Creates a new xwidget session and kills the original file-visiting buffer.
-Keep Markdown's internal live-preview export as a normal HTML buffer."
-  (interactive "fHTML file: ")
-  (if (bound-and-true-p markdown-live-preview-currently-exporting)
-      (html-mode)
-    (let ((html-file (expand-file-name (or file buffer-file-name)))
-          (init-buf (current-buffer)))
-      (xwidget-webkit-new-session (concat "file://" html-file))
-      (when-let* ((session (xwidget-webkit-last-session))
-                  (buffer (xwidget-buffer session)))
-        (with-current-buffer buffer
-          (setq-local buffer-file-name html-file)
-          (setq-local buffer-read-only t)
-          (set-buffer-modified-p nil)
-          (setq-local default-directory (file-name-directory html-file))))
-      (kill-buffer init-buf))))
-
-(add-auto-mode 'html-xwidget-view "\\.html?\\'")
-
-;;; View Source
-
-(defun xwidget-webkit--decode-js-string (result)
-  "Decode the JSON-quoted string RESULT returned by script execution."
-  (if (and (stringp result) (string-prefix-p "\"" result))
-      (condition-case nil (json-read-from-string result) (error result))
-    result))
-
-(defun xwidget-webkit--show-source-buffer (source name)
-  "Show SOURCE html in a `web-mode' buffer named *source: NAME*."
-  (let ((source-buffer (get-buffer-create (format "*source: %s*" name))))
-    (with-current-buffer source-buffer
-      (erase-buffer)
-      (insert source)
-      (web-mode)
-      (goto-char (point-min)))
-    (switch-to-buffer source-buffer)))
-
-(defconst xwidget-webkit--html-file-regexp "\\.x?html?\\'"
-  "HTML files opened with `web-mode'.")
-
-(defun xwidget-webkit-view-source ()
-  "View the source of the page in the current xwidget-webkit session.
-Open an existing mapped file in its source mode, using `web-mode' for HTML.
-Otherwise, show the page's rendered HTML."
-  (interactive)
-  (if-let* ((file buffer-file-name)
-            ((file-exists-p file)))
-      ;; Prevent get-file-buffer from returning this mapped xwidget buffer.
-      (let ((auto-mode-alist (cons (cons xwidget-webkit--html-file-regexp #'web-mode)
-                                   auto-mode-alist))
-            (buffer-file-name nil))
-        (switch-to-buffer (find-file-noselect file)))
-    (when-let* ((result (xwidget-webkit-execute-script-sync
-                         "(document.documentElement || document).outerHTML" 5))
-                (source (xwidget-webkit--decode-js-string result))
-                (session (xwidget-webkit-current-session)))
-      (xwidget-webkit--show-source-buffer
-       source (or (xwidget-webkit-title session) "xwidget")))))
-
-;;; Caret.js
+;;; Caret Integration
 (require 'caret-xwidget)
-
-;;; Keymap
-
-(with-eval-after-load 'xwidget
-  (easy-menu-define nil xwidget-webkit-mode-map "Xwidget WebKit menu."
-    (list "Xwidget WebKit" :visible nil))
-  (unbind-key (kbd "-") 'xwidget-webkit-mode-map)
-  (unbind-key (kbd "+") 'xwidget-webkit-mode-map)
-  (define-key xwidget-webkit-mode-map (kbd "g") #'xwidget-webkit-browse-open-url)
-  (define-key xwidget-webkit-mode-map (kbd "F") 'xwidget-webkit-forward)
-  (define-key xwidget-webkit-mode-map (kbd "B") 'xwidget-webkit-back)
-  (define-key xwidget-webkit-mode-map (kbd "M-c") 'xwidget-webkit-copy-selection-as-kill)
-  (define-key xwidget-webkit-mode-map (kbd "M-w") 'xwidget-webkit-copy-selection-as-kill)
-  (define-key xwidget-webkit-mode-map (kbd "C") 'xwidget-webkit-open-in-chrome)
-  (define-key xwidget-webkit-mode-map (kbd "c") 'xwidget-webkit-open-in-chrome-background)
-  ;;(define-key xwidget-webkit-mode-map (kbd "<drag-mouse-1>") #'xwidget-translate-range)
-  (define-key xwidget-webkit-mode-map (kbd "C-s") #'isearch-forward)
-  (define-key xwidget-webkit-mode-map (kbd "C-r") #'isearch-backward)
-  (define-key xwidget-webkit-mode-map (kbd "q") #'xwidget-webkit-quit)
-  (define-key xwidget-webkit-mode-map (kbd "V") #'xwidget-webkit-view-source)
-  (define-key xwidget-webkit-mode-map (kbd "C-,") #'xwidget-translate-range)
-  (define-key xwidget-webkit-mode-map (kbd "C-x 2") 'split-window-below-recent)
-  (define-key xwidget-webkit-mode-map (kbd "C-x 3") 'split-window-right-recent))
-
-;;; JS Execution
-
-(defun xwidget-webkit-eval-scripts(scripts)
-  (xwidget-webkit-execute-script
-   (xwidget-webkit-current-session)
-   (format "(function() { %s })();" (string-join scripts "\n"))))
-
-(defun xwidget-webkit-eval-script(script)
-  (xwidget-webkit-eval-scripts (list script)))
-
-(defun xwidget-webkit-execute-script-sync (js &optional timeout)
-  "Execute JS in current xwidget synchronously, returning the result.
-Buffers user keystrokes during execution and replays them afterward.
-TIMEOUT defaults to 2 seconds."
-  (let ((done nil)
-        (result nil)
-        (timeout (or timeout 2))
-        (start (float-time))
-        (deferred-events nil))
-    (when-let* ((xw (xwidget-webkit-current-session)))
-      ;; Start the async WebKit script execution
-      (xwidget-webkit-execute-script
-       xw js
-       (lambda (response)
-         (setq result response
-               done t)))
-
-      ;; Stay in the loop until JS finishes or timeout is reached
-      (while (and (not done)
-                  (< (- (float-time) start) timeout))
-        (let ((ev (read-event nil nil 0.001)))
-          (when ev
-            ;; Buffer the event locally so it doesn't cause an infinite busy-loop
-            (push ev deferred-events))))
-
-      ;; Execution finished: Replay the buffered keys back into Emacs
-      (when deferred-events
-        (setq unread-command-events
-              (nconc (nreverse deferred-events) unread-command-events)))
-      result)))
-
-;;; Mode Hook
-
-(defun my-xwidget-webkit-mode-hook()
-  (eldoc-mode -1)
-  (setq-local isearch-search-fun-function 'xwidget-webkit-search-fun-function)
-  (setq-local isearch-lazy-highlight nil)
-  (setq-local isearch-wrap-function 'ignore)
-  (setq-local header-line-format nil))
-
-(add-hook 'xwidget-webkit-mode-hook #'my-xwidget-webkit-mode-hook)
-
-(global-set-key (kbd "C-x / /") #'xwidget-webkit-browse-open-url)
-
 
 ;;; Window Sizing
 
@@ -458,5 +428,39 @@ styleElement.textContent = `%shtml, body, body > *:not(a, input, select, button,
 
 (advice-add 'xwidget-webkit-callback :after
             #'xwidget-webkit--transparent-bg-callback-advice)
+
+;;; Mode Setup
+
+(defun xwidget-webkit-mode-setup ()
+  (eldoc-mode -1)
+  (setq-local isearch-search-fun-function 'xwidget-webkit-search-fun-function)
+  (setq-local isearch-lazy-highlight nil)
+  (setq-local isearch-wrap-function 'ignore)
+  (setq-local header-line-format nil))
+
+(add-hook 'xwidget-webkit-mode-hook #'xwidget-webkit-mode-setup)
+
+(with-eval-after-load 'xwidget
+  (easy-menu-define nil xwidget-webkit-mode-map "Xwidget WebKit menu."
+    (list "Xwidget WebKit" :visible nil))
+  (unbind-key (kbd "-") 'xwidget-webkit-mode-map)
+  (unbind-key (kbd "+") 'xwidget-webkit-mode-map)
+  (define-key xwidget-webkit-mode-map (kbd "g") #'xwidget-webkit-browse-open-url)
+  (define-key xwidget-webkit-mode-map (kbd "F") 'xwidget-webkit-forward)
+  (define-key xwidget-webkit-mode-map (kbd "B") 'xwidget-webkit-back)
+  (define-key xwidget-webkit-mode-map (kbd "M-c") 'xwidget-webkit-copy-selection-as-kill)
+  (define-key xwidget-webkit-mode-map (kbd "M-w") 'xwidget-webkit-copy-selection-as-kill)
+  (define-key xwidget-webkit-mode-map (kbd "C") 'xwidget-webkit-open-in-chrome)
+  (define-key xwidget-webkit-mode-map (kbd "c") 'xwidget-webkit-open-in-chrome-background)
+  ;;(define-key xwidget-webkit-mode-map (kbd "<drag-mouse-1>") #'xwidget-translate-range)
+  (define-key xwidget-webkit-mode-map (kbd "C-s") #'isearch-forward)
+  (define-key xwidget-webkit-mode-map (kbd "C-r") #'isearch-backward)
+  (define-key xwidget-webkit-mode-map (kbd "q") #'xwidget-webkit-quit)
+  (define-key xwidget-webkit-mode-map (kbd "V") #'xwidget-webkit-view-source)
+  (define-key xwidget-webkit-mode-map (kbd "C-,") #'xwidget-translate-range)
+  (define-key xwidget-webkit-mode-map (kbd "C-x 2") 'split-window-below-recent)
+  (define-key xwidget-webkit-mode-map (kbd "C-x 3") 'split-window-right-recent))
+
+(global-set-key (kbd "C-x / /") #'xwidget-webkit-browse-open-url)
 
 (provide 'init-xwidget-webkit)

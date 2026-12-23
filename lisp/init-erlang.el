@@ -17,27 +17,14 @@
   (setq erlang-electric-commands (delete 'erlang-electric-gt erlang-electric-commands))
   (unbind-key (kbd "RET") 'erlang-mode-map))
 
-(add-hook 'erlang-mode-hook
-          (lambda ()
-            (setq-local lsp-enable-format-at-save nil)
-            (lsp-later)))
+(defun erlang-mode-setup ()
+  (setq-local enable-format-at-save nil)
+  (eglot-ensure))
 
-(defun init-erlang-ls()
-  (interactive)
-  (when-let* ((project-root (projectile-project-root)))
-    (write-region
-     "apps_dirs:
-  - \"apps/*\"
-deps_dirs:
-  - \"_build/default/lib/*\"
-include_dirs:
-  - \"apps\"
-  - \"apps/*/include\"
-  - \"_build/default/lib/\"
-  - \"_build/default/lib/*/include\""
-     nil
-     (format "%s/erlang_ls.config" project-root))))
+(add-hook 'erlang-mode-hook #'erlang-mode-setup)
 
+(with-eval-after-load 'eglot
+  (set-eglot-server-program 'erlang-mode '("erlang_ls")))
 
 (with-eval-after-load 'erlang-mode
   (defun erlang-calculate-stack-indent (indent-point state)

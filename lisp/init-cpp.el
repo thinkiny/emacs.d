@@ -95,7 +95,7 @@
 
 
 ;; hook
-(defun my-cpp-mode-hook ()
+(defun c++-mode-setup ()
   ;; ;;echo "" | g++ -v -x c++ -E -
   (c-add-style "Google" google-c-style t)
   (local-set-key (kbd "C-c x") 'switch-cpp-header-source)
@@ -129,7 +129,7 @@
 (add-to-list 'auto-mode-alist '("\\.tcc\\'" . c++-mode))
 (add-to-list 'auto-mode-alist '("\\.c\\'" . c++-mode))
 
-;; (add-hook 'c-mode-hook 'my-cpp-mode-hook)
-(add-hook 'c++-mode-hook 'my-cpp-mode-hook)
+;; (add-hook 'c-mode-hook 'c++-mode-setup)
+(add-hook 'c++-mode-hook 'c++-mode-setup)
 
 (provide 'init-cpp)

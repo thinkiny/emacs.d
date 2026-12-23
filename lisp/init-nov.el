@@ -2,7 +2,7 @@
 
 (use-package nov
   :config
-  (add-hook 'nov-mode-hook 'my-nov-mode-hook))
+  (add-hook 'nov-mode-hook 'nov-mode-setup))
 
 (defun nov-goto-next-line-or-page(&optional rest)
   (interactive)
@@ -45,7 +45,7 @@
   (define-key nov-mode-map (kbd ",") 'bing-dict-at-point)
   (define-key nov-mode-map (kbd "<double-mouse-1>") #'bing-dict-at-point))
 
-(defun my-nov-mode-hook()
+(defun nov-mode-setup ()
   (setq-local mwheel-scroll-up-function
               #'nov-goto-next-line-or-page)
   (if (boundp 'mwheel-scroll-down-function)

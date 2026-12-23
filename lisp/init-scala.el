@@ -43,7 +43,7 @@
   ;;                                                                     )))
   )
 
-(defun my-scala-mode-hook()
+(defun scala-mode-setup ()
   (yas-activate-extra-mode 'scala-mode)
   (setq-local tab-width 2)
   (eglot-ensure)
@@ -52,8 +52,8 @@
   ;;    ((string= ext "sbt") (yas-activate-extra-mode 'maven-pom-mode))))
   )
 
-(add-hook 'scala-ts-mode-hook #'my-scala-mode-hook)
-(add-hook 'scala-mode-hook #'my-scala-mode-hook)
+(add-hook 'scala-ts-mode-hook #'scala-mode-setup)
+(add-hook 'scala-mode-hook #'scala-mode-setup)
 
 (defun sbt-shell()
   (interactive)

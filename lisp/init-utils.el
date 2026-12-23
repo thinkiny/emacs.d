@@ -91,9 +91,12 @@
     (advice-add func :around #'advice/ignore-file-truename)))
 
 ;; init platform
-(defconst *is-a-mac* (eq system-type 'darwin))
-(defconst *is-a-linux* (eq system-type 'gnu/linux))
-(defconst *is-a-nt* (eq system-type 'windows-nt))
+(defconst platform-macos-p (eq system-type 'darwin)
+  "Non-nil when running on macOS.")
+(defconst platform-linux-p (eq system-type 'gnu/linux)
+  "Non-nil when running on GNU/Linux.")
+(defconst platform-windows-p (eq system-type 'windows-nt)
+  "Non-nil when running on Windows.")
 
 ;; themes
 (defvar load-theme-hook nil)
@@ -169,9 +172,10 @@ When nil, proxy-related functions behave as if no proxy is configured."
   (dolist (func funcs)
     (advice-add func :around #'advice/use-proxy-local)))
 
-;; url-retrieve proxy
+;; HTTP and package download proxy advice
 (use-proxy-local 'url-retrieve)
 (use-proxy-local 'aio-url-retrieve)
+(use-proxy-local 'package--with-response-buffer-1)
 
 ;; common string
 (defun common-string-length (a b &optional idx)

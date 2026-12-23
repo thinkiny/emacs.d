@@ -17,7 +17,7 @@
     (fset #'jsonrpc--log-event #'ignore)))
 
 (use-package eglot
-  :hook (eglot-managed-mode . my-eglot-mode-hook)
+  :hook (eglot-managed-mode . eglot-managed-mode-setup)
   :config
   (setq eglot-code-action-indications nil)
   (unless eglot-enable-debug-buffer
@@ -111,7 +111,7 @@
 ;; (advice-add #'jsonrpc--process-filter :around #'advice/ignore-errors)
 
 ;; disable document sync
-(defun my/eglot-disable-document-sync (server)
+(defun eglot-disable-remote-document-sync (server)
   "Force disable sync for SERVER."
   (if-let* ((capabilities (eglot--capabilities server)))
       (if (plist-get capabilities :textDocumentSync)
@@ -119,14 +119,14 @@
                      :change 0)))) ; 0 = None, 1 = Full, 2 = Incremental
 
 ;; hook
-(defun my-eglot-mode-hook()
+(defun eglot-managed-mode-setup ()
   ;; (eglot--setq-saving eldoc-documentation-functions
   ;;                       '(eglot-signature-eldoc-function
   ;;                         eglot-hover-eldoc-function))
   (when (file-remote-p default-directory)
     (remove-hook 'before-save-hook #'eglot--signal-textDocument/willSave t)
     (remove-hook 'after-save-hook #'eglot--signal-textDocument/didSave t)
-    (add-hook 'eglot-server-initialized-hook #'my/eglot-disable-document-sync t))
+    (add-hook 'eglot-server-initialized-hook #'eglot-disable-remote-document-sync t))
 
   (setq-local completion-at-point-functions
               (list
@@ -165,16 +165,16 @@ Removes any existing entries for the specified modes and adds new configuration.
       (push (append (list modes) cmd-list) eglot-server-programs))))
 
 ;; manual execute lsp command
-(defun my/eglot-enable-command-provider (orig-fn server)
+(defun eglot-add-command-provider (orig-fn server)
   "Unconditionally add :executeCommandProvider to Eglot client capabilities."
   (let ((original-capabilities (funcall orig-fn server)))
     ;; Add or update :executeCommandProvider at the top level
     (plist-put original-capabilities
                :executeCommandProvider '(:commands (:dynamicRegistration :json-false)))))
 
-(advice-add 'eglot-client-capabilities :around #'my/eglot-enable-command-provider)
+(advice-add 'eglot-client-capabilities :around #'eglot-add-command-provider)
 
-(defun my/eglot-execute-command (command)
+(defun eglot-execute-server-command (command)
   "Interactively execute a COMMAND supported by the current Eglot LSP server.
 COMMAND is a string as advertised by the server. No arguments are passed."
   (interactive

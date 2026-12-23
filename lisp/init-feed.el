@@ -111,7 +111,7 @@ via `browse-url' (your xwidget), mirroring `xwidget-webkit-browse-open-url'."
   (kill-buffer)
   (elfeed))
 
-(defun my-elfeed-show-mode-hook()
+(defun elfeed-show-mode-setup ()
   (visual-line-mode))
 
 (with-eval-after-load 'elfeed-show
@@ -142,7 +142,7 @@ via `browse-url' (your xwidget), mirroring `xwidget-webkit-browse-open-url'."
   (map-buffer-to-local-file elfeed-local-mapping))
 
 ;; set hooks
-(defun my-elfeed-show-update-hook ()
+(defun elfeed-show-move-to-content ()
   "Jump to the main content, past the header metadata."
   (forward-paragraph)
   (forward-line)
@@ -157,8 +157,8 @@ via `browse-url' (your xwidget), mirroring `xwidget-webkit-browse-open-url'."
 (advice-add 'elfeed-search-show-entry :after #'elfeed--search-clear-modified)
 (advice-add 'elfeed-search-untag-all-unread :after #'elfeed--search-clear-modified)
 (add-hook 'elfeed-search-update-hook #'map-buffer-to-local-file-clear-modified)
-(add-hook 'elfeed-show-update-hook #'my-elfeed-show-update-hook)
-(add-hook 'elfeed-show-mode-hook #'my-elfeed-show-mode-hook)
+(add-hook 'elfeed-show-update-hook #'elfeed-show-move-to-content)
+(add-hook 'elfeed-show-mode-hook #'elfeed-show-mode-setup)
 (add-hook 'elfeed-search-mode-hook #'elfeed-mapping-local-file)
 
 ;; setup feeds

@@ -32,32 +32,32 @@
               ediff-window-setup-function 'ediff-setup-windows-plain)
 
 ;; ediff visual-line
-(defvar my-ediff-visual-line-mode-states nil)
+(defvar ediff-visual-line-mode-states nil)
 
-(defun my-ediff-prepare-buffer-hook ()
+(defun ediff-save-visual-line-mode ()
   "Save `visual-line-mode` state and enable it for ediff."
   (let ((buf (current-buffer)))
-    (setq my-ediff-visual-line-mode-states
-          (assq-delete-all buf my-ediff-visual-line-mode-states))
+    (setq ediff-visual-line-mode-states
+          (assq-delete-all buf ediff-visual-line-mode-states))
     (push (cons buf visual-line-mode)
-          my-ediff-visual-line-mode-states))
+          ediff-visual-line-mode-states))
   (visual-line-mode 1))
 
-(defun my-ediff-cleanup-hook ()
+(defun ediff-restore-visual-line-mode ()
   "Restore `visual-line-mode` state after ediff quits."
   (dolist (buf (list ediff-buffer-A ediff-buffer-B ediff-buffer-C))
     (when (buffer-live-p buf)
-      (if-let* ((entry (assq buf my-ediff-visual-line-mode-states)))
+      (if-let* ((entry (assq buf ediff-visual-line-mode-states)))
           (with-current-buffer buf
             (visual-line-mode (if (cdr entry) 1 -1))))))
 
-  (setq my-ediff-visual-line-mode-states
+  (setq ediff-visual-line-mode-states
         (cl-remove-if-not (lambda (entry) (buffer-live-p (car entry)))
-                          my-ediff-visual-line-mode-states)))
+                          ediff-visual-line-mode-states)))
 
 (with-eval-after-load 'ediff-init
-  (add-hook 'ediff-prepare-buffer-hook #'my-ediff-prepare-buffer-hook)
-  (add-hook 'ediff-cleanup-hook #'my-ediff-cleanup-hook))
+  (add-hook 'ediff-prepare-buffer-hook #'ediff-save-visual-line-mode)
+  (add-hook 'ediff-cleanup-hook #'ediff-restore-visual-line-mode))
 
 ;; Mapped buffers name related files without visiting their contents.
 (defun ediff--ignore-mapped-file-buffer (orig file &rest args)

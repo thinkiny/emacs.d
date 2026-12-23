@@ -2,8 +2,13 @@
 
 (setq mac-option-modifier 'super)
 (setq mac-command-modifier 'meta)
-
 (setq-default locate-command "mdfind")
+(setq x-colors (ns-list-colors))
+
+;; ns-contextual-composition-mode
+(when (fboundp 'ns-contextual-composition-mode)
+  (add-hook 'prog-mode-hook #'ns-contextual-composition-mode)
+  (add-hook 'text-mode-hook #'ns-contextual-composition-mode))
 
 ;; start new emacs
 (defun start-new-emacs ()
